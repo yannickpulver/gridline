@@ -28,7 +28,7 @@ class GridStoreTest {
     private val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "gridline-test-${Uuid.random()}"
     private val files = LocalImageFiles(dir)
 
-    private fun TestScope.store() = GridStore(remote, prefs, files, resize = { bytes, _ -> bytes }, scope = backgroundScope)
+    private fun TestScope.store() = GridStore(remote, prefs, files, resize = { it }, scope = backgroundScope)
 
     private suspend fun GridStore.shown() = images.first()
 
@@ -37,7 +37,7 @@ class GridStoreTest {
         remote.online = false
         val store = store()
 
-        store.add(byteArrayOf(1, 2, 3), "jpg")
+        store.add(byteArrayOf(1, 2, 3))
         runCurrent()
 
         val image = store.shown().single()
@@ -50,7 +50,7 @@ class GridStoreTest {
     fun addedOfflineIsUploadedOnceOnline() = runTest {
         remote.online = false
         val store = store()
-        store.add(byteArrayOf(1, 2, 3), "jpg")
+        store.add(byteArrayOf(1, 2, 3))
         runCurrent()
         val offline = store.shown().single()
 

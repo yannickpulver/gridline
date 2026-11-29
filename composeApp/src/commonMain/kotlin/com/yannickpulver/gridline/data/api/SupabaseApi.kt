@@ -39,10 +39,9 @@ class SupabaseApi(
     private var listening = false
 
     /** Uploads to the stored images only, without adding it to the grid. */
-    suspend fun storeImage(bytes: ByteArray, extension: String) {
+    suspend fun storeImage(bytes: ByteArray) {
         val userId = appPrefs.getUserId() ?: error("No user id")
-        val resized = resizeImage(bytes, 500, extension).takeIf { it.isNotEmpty() } ?: bytes
-        putToStorage("$userId/${Uuid.random()}.jpg", resized)
+        putToStorage("$userId/${Uuid.random()}.jpg", resizeImage(bytes))
         fetchStoredImages()
     }
 

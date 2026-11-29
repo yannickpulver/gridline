@@ -45,9 +45,7 @@ class GridStore(
     private val prefs: AppPrefs,
     private val files: LocalImageFiles,
     private val beforeSync: suspend () -> Unit = {},
-    private val resize: (ByteArray, String) -> ByteArray = { bytes, extension ->
-        resizeImage(bytes, 500, extension).takeIf { it.isNotEmpty() } ?: bytes
-    },
+    private val resize: (ByteArray) -> ByteArray = ::resizeImage,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val retryDelay: Duration = 30.seconds,
 ) {
@@ -66,9 +64,9 @@ class GridStore(
         syncRequests.trySend(Unit)
     }
 
-    suspend fun add(bytes: ByteArray, extension: String) {
+    suspend fun add(bytes: ByteArray) {
         val key = Uuid.random().toString()
-        val file = withContext(Dispatchers.IO) { files.save("$key.jpg", resize(bytes, extension)) }
+        val file = withContext(Dispatchers.IO) { files.save("$key.jpg", resize(bytes)) }
         change { it + GridImage(key = key, order = nextOrder(it), file = file) }
     }
 

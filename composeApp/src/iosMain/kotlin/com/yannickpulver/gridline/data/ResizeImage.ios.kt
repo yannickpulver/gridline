@@ -12,30 +12,20 @@ import platform.UIKit.*
 import platform.posix.memcpy
 
 @OptIn(ExperimentalForeignApi::class)
-actual fun resizeImage(inputBytes: ByteArray, maxSize: Int, extension: String): ByteArray {
-    val data = inputBytes.toNSData()
-    val image = UIImage(data = data) ?: return inputBytes
+internal actual fun encodeJpeg(bytes: ByteArray): ByteArray? {
+    val image = UIImage(data = bytes.toNSData())
+    val (width, height) = image.size.useContents { fitSize(width.toInt(), height.toInt()) }
+    val rect = CGRectMake(0.0, 0.0, width.toDouble(), height.toDouble())
 
-    val (w, h) = image.size.useContents { width to height }
-    val ratio = w / h
-    var (targetW, targetH) = maxSize to maxSize
-    if (w > h) targetH = (maxSize / ratio).toInt() else targetW = (maxSize * ratio).toInt()
-
-    UIGraphicsBeginImageContextWithOptions(
-        size = CGSizeMake(targetW.toDouble(), targetH.toDouble()),
-        opaque = false,
-        scale = 1.0
-    )
-    image.drawInRect(CGRectMake(0.0, 0.0, targetW.toDouble(), targetH.toDouble()))
-    val resized = UIGraphicsGetImageFromCurrentImageContext()
+    // JPEG has no alpha, so draw onto an opaque white canvas
+    UIGraphicsBeginImageContextWithOptions(size = CGSizeMake(width.toDouble(), height.toDouble()), opaque = true, scale = 1.0)
+    UIColor.whiteColor.setFill()
+    UIRectFill(rect)
+    image.drawInRect(rect)
+    val scaled = UIGraphicsGetImageFromCurrentImageContext()
     UIGraphicsEndImageContext()
 
-    resized ?: return byteArrayOf()
-
-    return if (extension.lowercase() == "png")
-        UIImagePNGRepresentation(resized)?.toByteArray() ?: return byteArrayOf()
-    else
-        UIImageJPEGRepresentation(resized, 0.85)?.toByteArray() ?: return byteArrayOf()
+    return scaled?.let { UIImageJPEGRepresentation(it, JPEG_QUALITY / 100.0) }?.toByteArray()
 }
 
 @OptIn(ExperimentalForeignApi::class)
