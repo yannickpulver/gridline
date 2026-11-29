@@ -5,6 +5,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.preat.peekaboo.image.picker.ResizeOptions
 import com.preat.peekaboo.image.picker.SelectionMode
 import com.preat.peekaboo.image.picker.rememberImagePickerLauncher
+import com.yannickpulver.gridline.data.MAX_IMAGE_HEIGHT
 
 @Composable
 actual fun PhotoPickerWrapper(addImages: (List<Pair<ByteArray, String>>) -> Unit, content: @Composable (onClick: (() -> Unit)) -> Unit) {
@@ -16,7 +17,8 @@ actual fun PhotoPickerWrapper(addImages: (List<Pair<ByteArray, String>>) -> Unit
         selectionMode = SelectionMode.Multiple(),
         scope = scope,
         onResult = { addImages(it.map { it to "jpg" }) },
-        resizeOptions = ResizeOptions(500, 500)
+        // Big enough for resizeImage to scale it to Instagram size afterwards
+        resizeOptions = ResizeOptions(MAX_IMAGE_HEIGHT, MAX_IMAGE_HEIGHT)
     )
 
     content { multipleImagePicker.launch() }

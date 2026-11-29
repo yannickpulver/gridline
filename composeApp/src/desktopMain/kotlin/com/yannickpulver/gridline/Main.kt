@@ -87,7 +87,7 @@ private fun pasteImages(event: KeyEvent): Boolean {
     if (event.type != KeyEventType.KeyDown || event.key != Key.V || !(event.isMetaPressed || event.isCtrlPressed)) return false
     val images = readClipboardImages().ifEmpty { return false }
     val gridStore = koin.get<GridStore>()
-    CoroutineScope(Dispatchers.IO).launch { images.forEach { (bytes, extension) -> gridStore.add(bytes, extension) } }
+    CoroutineScope(Dispatchers.IO).launch { images.forEach { (bytes, _) -> gridStore.add(bytes) } }
     return true
 }
 
@@ -117,8 +117,7 @@ fun MainApp(rootComponent: RootComponent, gridStore: GridStore = koinInject()) {
                             }
 
                             CoroutineScope(Dispatchers.IO).launch {
-                                val file = File(path)
-                                gridStore.add(file.readBytes(), file.extension)
+                                gridStore.add(File(path).readBytes())
                             }
                         }
                         return true

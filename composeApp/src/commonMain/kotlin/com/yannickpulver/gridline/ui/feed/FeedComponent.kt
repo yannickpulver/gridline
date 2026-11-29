@@ -163,10 +163,10 @@ class FeedComponent(componentContext: ComponentContext, private val onReset: () 
     }
 
     fun storeImages(bytes: List<Pair<ByteArray, String>>) {
-        bytes.forEach { (image, extension) ->
+        bytes.forEach { (image, _) ->
             ioScope.launch {
                 SnackbarStateHolder.success("Uploading...")
-                supabaseApi.storeImage(image, extension)
+                supabaseApi.storeImage(image)
                 SnackbarStateHolder.success("Success!")
             }
         }
@@ -175,7 +175,7 @@ class FeedComponent(componentContext: ComponentContext, private val onReset: () 
     // Shows up right away, also offline, and uploads in the background
     fun addImages(bytes: List<Pair<ByteArray, String>>) {
         ioScope.launch {
-            bytes.forEach { (image, extension) -> gridStore.add(image, extension) }
+            bytes.forEach { (image, _) -> gridStore.add(image) }
         }
     }
 
