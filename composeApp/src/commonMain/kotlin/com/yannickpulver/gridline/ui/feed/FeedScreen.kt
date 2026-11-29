@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,9 +31,20 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import compose.icons.TablerIcons
 import compose.icons.tablericons.CircleCheck
 import compose.icons.tablericons.Dots
+import compose.icons.tablericons.Logout
+import compose.icons.tablericons.Pin
+import compose.icons.tablericons.SquarePlus
 import compose.icons.tablericons.Plus
 import compose.icons.tablericons.Trash
 import compose.icons.tablericons.Upload
@@ -45,7 +57,6 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -163,7 +174,8 @@ private fun TopBar(
             state.account?.let { AccountTitle(it) } ?: Text(
                 "Gridline",
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp
             )
             Menu(
                 addPlaceholder = component::addPlaceholder,
@@ -199,14 +211,15 @@ private fun AccountTitle(account: InstaAccountDto, modifier: Modifier = Modifier
                 model = url,
                 contentDescription = "Profile picture",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(24.dp).clip(CircleShape)
+                modifier = Modifier.size(20.dp).clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
         }
         Text(
             account.username,
             color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp
         )
     }
 }
@@ -482,37 +495,59 @@ fun Menu(
                 icon()
             }
 
+        // Compact like a macOS menu: small text, icons, rounded highlight
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(8.dp)
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(10.dp),
+            shadowElevation = 12.dp,
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.widthIn(min = 180.dp)
         ) {
-            DropdownMenuItem(
-                text = { Text("Add Placeholder") },
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                onClick = {
-                    addPlaceholder()
-                    expanded = false
-                }
+            MenuItem("Add Placeholder", TablerIcons.SquarePlus) {
+                addPlaceholder()
+                expanded = false
+            }
+            MenuItem("Pinned Posts", TablerIcons.Pin) {
+                editPinnedPosts()
+                expanded = false
+            }
+            Box(
+                Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().height(0.5.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            DropdownMenuItem(
-                text = { Text("Pinned Posts") },
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                onClick = {
-                    editPinnedPosts()
-                    expanded = false
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("Logout", color = MaterialTheme.colorScheme.error) },
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                onClick = {
-                    reset()
-                    expanded = false
-                }
-            )
+            MenuItem("Logout", TablerIcons.Logout, color = MaterialTheme.colorScheme.error) {
+                reset()
+                expanded = false
+            }
         }
         }
+    }
+}
+
+@Composable
+private fun MenuItem(
+    text: String,
+    icon: ImageVector,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val highlighted = interaction.collectIsHoveredAsState().value || interaction.collectIsPressedAsState().value
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 6.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (highlighted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+            .hoverable(interaction)
+            .clickable(interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+        Text(text, color = color, fontSize = 13.sp, lineHeight = 16.sp)
     }
 }

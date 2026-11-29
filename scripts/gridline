@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,9 @@ from pathlib import Path
 
 BUCKET = "images"
 TABLE = "images"
-MAX_SIZE = 500  # The app stores images at this size too
+# The app stores images at most this size too: the largest Instagram keeps (3:4)
+MAX_WIDTH, MAX_HEIGHT = 1536, 2048
+JPEG_QUALITY = 90
 RANK_GAP = 1 << 50
 LONG_MAX = (1 << 63) - 1
 REPO = Path(__file__).resolve().parent.parent
@@ -146,8 +149,19 @@ def next_rank(highest):
     return highest + remaining if remaining else LONG_MAX
 
 
+def fit_size(source):
+    """(height, width) that fits MAX_WIDTH x MAX_HEIGHT with the same aspect ratio; never enlarges."""
+    info = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", source], capture_output=True, text=True).stdout
+    values = dict(re.findall(r"(pixelWidth|pixelHeight): (\d+)", info))
+    if len(values) < 2:
+        sys.exit(f"Couldn't read image {source}")
+    width, height = int(values["pixelWidth"]), int(values["pixelHeight"])
+    scale = min(1.0, MAX_WIDTH / width, MAX_HEIGHT / height)
+    return max(1, round(height * scale)), max(1, round(width * scale))
+
+
 def as_jpeg(source, workdir):
-    """Downloads URLs, then shrinks to MAX_SIZE and converts to JPEG with macOS sips."""
+    """Downloads URLs, then shrinks to fit MAX_WIDTH x MAX_HEIGHT and converts to JPEG with macOS sips."""
     if source.startswith(("http://", "https://")):
         downloaded = Path(workdir) / f"download-{uuid.uuid4()}"
         urllib.request.urlretrieve(source, downloaded)
@@ -156,8 +170,10 @@ def as_jpeg(source, workdir):
         sys.exit(f"Not a file: {source}")
 
     out = Path(workdir) / f"{uuid.uuid4()}.jpg"
+    height, width = fit_size(source)
     result = subprocess.run(
-        ["sips", "-Z", str(MAX_SIZE), "-s", "format", "jpeg", source, "--out", str(out)],
+        ["sips", "-z", str(height), str(width), "-s", "format", "jpeg",
+         "-s", "formatOptions", str(JPEG_QUALITY), source, "--out", str(out)],
         capture_output=True,
         text=True,
     )

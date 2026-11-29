@@ -45,6 +45,7 @@ import co.touchlab.kermit.Logger
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
+import coil3.size.Size
 import com.yannickpulver.gridline.ui.feed.model.DisplayItem
 import okio.Path.Companion.toPath
 import sh.calvin.reorderable.ReorderableItem
@@ -163,6 +164,8 @@ private fun InstaGridItem(
                     .data(item.url)
                     .memoryCacheKey(item.id)
                     .diskCacheKey(item.id)
+                    // Coil's own downscaling looks pixelated on Mac/iOS; drawing the full image scales smoothly
+                    .size(Size.ORIGINAL)
                     .build()
             },
             contentDescription = null,
@@ -238,9 +241,15 @@ private fun LazyGridItemScope.ReorderableGridItem(
                         .background(Color.White)
                         .align(Alignment.Center)
                 ) {
+                    val context = LocalPlatformContext.current
                     SubcomposeAsyncImage(
                         // Images added offline show from the device until they're uploaded
-                        model = item.file?.toPath() ?: item.url,
+                        model = remember(item.file, item.url) {
+                            ImageRequest.Builder(context)
+                                .data(item.file?.toPath() ?: item.url)
+                                .size(Size.ORIGINAL) // Sharp, see InstaGridItem
+                                .build()
+                        },
                         loading = { ImageLoader() },
                         onSuccess = {
                             borderType =
