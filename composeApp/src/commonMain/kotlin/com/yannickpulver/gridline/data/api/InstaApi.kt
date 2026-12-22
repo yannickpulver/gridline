@@ -81,9 +81,11 @@ class InstaApi(
         return response.body<LinkResponseDto>().gridlineId
     }
 
-    fun getFeed(): Flow<List<DisplayItem.InstaItem>> = flow {
+    /** The cached feed first, then the current one. [beforeFetch] runs in between, e.g. to update the pinned posts. */
+    fun getFeed(beforeFetch: suspend () -> Unit = {}): Flow<List<DisplayItem.InstaItem>> = flow {
         val token = appPrefs.getInstaToken() ?: return@flow
         emit(appPrefs.getFeed())
+        beforeFetch()
 
         // Keep the cached feed when Instagram fails, so the grid never goes empty
         val result = runCatching { fetchFeed(refreshedToken(token)) }.getOrElse {

@@ -3,6 +3,7 @@ package com.yannickpulver.gridline.di
 import com.yannickpulver.gridline.BuildKonfig
 import com.yannickpulver.gridline.data.api.GridAccess
 import com.yannickpulver.gridline.data.api.InstaApi
+import com.yannickpulver.gridline.data.api.PinnedPostStore
 import com.yannickpulver.gridline.data.api.SupabaseApi
 import com.yannickpulver.gridline.data.grid.GridStore
 import com.yannickpulver.gridline.data.prefs.AppPrefs
@@ -54,6 +55,11 @@ val commonModule = module {
     single {
         val gridAccess: GridAccess = get()
         GridStore(remote = get<SupabaseApi>(), prefs = get(), files = get(), beforeSync = { gridAccess.ensureLinked() })
+    }
+
+    single {
+        val gridAccess: GridAccess = get()
+        PinnedPostStore(remote = get<SupabaseApi>(), prefs = get(), beforeSync = { gridAccess.ensureLinked() })
     }
 
     single {

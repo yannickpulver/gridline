@@ -9,6 +9,9 @@
 // 4. App signs in to Supabase anonymously and calls POST /instagram-auth/link with that session and
 //    its Instagram token → its sign-in gets the account's Gridline ID, which the access rules check
 //
+// Slides shares the grid but ships without Supabase's public key: it gets the key from
+// POST /instagram-auth/key with its Instagram token, then goes on with step 4.
+//
 // The app secret only lives here; the app itself never needs it.
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -40,6 +43,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (url.pathname.endsWith("/link")) return link(req);
+  if (url.pathname.endsWith("/key")) return key(req);
   if (url.pathname.endsWith("/done")) return text(LOGGED_IN);
 
   const [state, platform] = (url.searchParams.get("state") ?? "").split(".");
@@ -173,15 +177,8 @@ async function link(req: Request) {
   const { data: auth } = await db.auth.getUser(jwt);
   if (!auth.user) return text("Not signed in", 401);
 
-  const { access_token: accessToken } = await req.json().catch(() => ({}));
-  if (typeof accessToken !== "string") return text("Missing access_token", 400);
-  const me = await fetch(
-    `https://graph.instagram.com/me?fields=user_id&access_token=${encodeURIComponent(accessToken)}`,
-  ).then((r) => r.json());
-  if (!me.user_id) return text("Instagram token not valid", 401);
-
-  const gridlineId = await storedGridlineId(String(me.user_id));
-  if (!gridlineId) return text("Account has no Gridline ID yet", 404);
+  const gridlineId = await provenGridlineId(req);
+  if (gridlineId instanceof Response) return gridlineId;
 
   const { error } = await db.from("gridline_devices")
     .upsert({ auth_user_id: auth.user.id, gridline_id: gridlineId });
@@ -190,6 +187,26 @@ async function link(req: Request) {
     return text("Linking failed", 500);
   }
   return Response.json({ gridline_id: gridlineId });
+}
+
+// Supabase's public key, for accounts that use Gridline.
+async function key(req: Request) {
+  if (req.method !== "POST") return text("Method not allowed", 405);
+  const gridlineId = await provenGridlineId(req);
+  if (gridlineId instanceof Response) return gridlineId;
+  return Response.json({ key: Deno.env.get("SUPABASE_ANON_KEY") });
+}
+
+// The Gridline ID of the account whose Instagram token is in the request, or the response that says why not.
+async function provenGridlineId(req: Request): Promise<string | Response> {
+  const { access_token: accessToken } = await req.json().catch(() => ({}));
+  if (typeof accessToken !== "string") return text("Missing access_token", 400);
+  const me = await fetch(
+    `https://graph.instagram.com/me?fields=user_id&access_token=${encodeURIComponent(accessToken)}`,
+  ).then((r) => r.json());
+  if (!me.user_id) return text("Instagram token not valid", 401);
+
+  return await storedGridlineId(String(me.user_id)) ?? text("Account has no Gridline ID yet", 404);
 }
 
 function text(body: string, status = 200) {

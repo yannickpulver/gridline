@@ -4,8 +4,10 @@ import co.touchlab.kermit.Logger
 import com.yannickpulver.gridline.data.dto.ImageCreateDto
 import com.yannickpulver.gridline.data.dto.ImageDto
 import com.yannickpulver.gridline.data.dto.ImageUpdateDto
+import com.yannickpulver.gridline.data.dto.PinnedPostsDto
 import com.yannickpulver.gridline.data.grid.GridRemote
 import com.yannickpulver.gridline.data.prefs.AppPrefs
+import com.yannickpulver.gridline.data.prefs.PinnedPost
 import com.yannickpulver.gridline.data.resizeImage
 import com.yannickpulver.gridline.domain.model.StoredImage
 import io.github.jan.supabase.SupabaseClient
@@ -32,7 +34,7 @@ class SupabaseApi(
     private val client: SupabaseClient,
     private val json: Json,
     private val clock: Clock = Clock.System
-) : GridRemote {
+) : GridRemote, PinnedPostRemote {
 
     private val realtimeChannel = client.realtime.channel("channel-${Uuid.random()}")
     private val storedImages = MutableStateFlow<List<StoredImage>>(emptyList())
@@ -109,6 +111,15 @@ class SupabaseApi(
         return json.decodeFromString<List<ImageDto>>(result)
     }
 
+    override suspend fun fetchPinnedPosts(userId: String): List<PinnedPost>? =
+        client.postgrest[ENTITY_PINNED_POSTS_KEY].select {
+            filter { eq("user_id", userId) }
+        }.decodeSingleOrNull<PinnedPostsDto>()?.posts
+
+    override suspend fun savePinnedPosts(userId: String, posts: List<PinnedPost>) {
+        client.postgrest[ENTITY_PINNED_POSTS_KEY].upsert(PinnedPostsDto(userId, posts))
+    }
+
     fun observeStoredImages(): Flow<List<StoredImage>> {
         return storedImages
     }
@@ -132,6 +143,7 @@ class SupabaseApi(
 
     companion object {
         private const val ENTITY_IMAGES_KEY = "images"
+        private const val ENTITY_PINNED_POSTS_KEY = "pinned_posts"
         private const val BUCKET_IMAGES_KEY = "images"
     }
 }
