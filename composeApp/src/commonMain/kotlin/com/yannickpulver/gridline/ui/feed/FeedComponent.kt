@@ -5,6 +5,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.essenty.lifecycle.doOnResume
 import com.yannickpulver.gridline.data.api.InstaApi
 import com.yannickpulver.gridline.data.api.InstaLoginExpiredException
+import com.yannickpulver.gridline.data.api.PinnedPostStore
 import com.yannickpulver.gridline.data.api.SupabaseApi
 import com.yannickpulver.gridline.data.dto.InstaAccountDto
 import com.yannickpulver.gridline.data.grid.GridImage
@@ -38,6 +39,7 @@ class FeedComponent(componentContext: ComponentContext, private val onReset: () 
     private val instaApi: InstaApi by inject()
     private val supabaseApi: SupabaseApi by inject()
     private val gridStore: GridStore by inject()
+    private val pinnedPosts: PinnedPostStore by inject()
     private val prefs: AppPrefs by inject()
 
     private val _showBorders = MutableStateFlow(prefs.showBorders())
@@ -97,7 +99,7 @@ class FeedComponent(componentContext: ComponentContext, private val onReset: () 
             launch { instaApi.getAccount().collect { _account.value = it } }
             gridStore.requestSync()
 
-            instaApi.getFeed()
+            instaApi.getFeed(beforeFetch = { pinnedPosts.sync() })
                 .catch { if (it is InstaLoginExpiredException) logOutExpired() else throw it }
                 .collect { posts ->
                     if (posts.isEmpty()) return@collect
@@ -126,7 +128,7 @@ class FeedComponent(componentContext: ComponentContext, private val onReset: () 
             if (posts.size < entered.size) {
                 SnackbarStateHolder.error("Couldn't find ${entered.size - posts.size} of the posts on your account")
             }
-            prefs.setPinnedPosts(posts)
+            pinnedPosts.set(posts)
             refresh()
         }
     }

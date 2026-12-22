@@ -75,6 +75,13 @@ class AppPrefs(private val settings: Settings, private val clock: Clock = Clock.
         settings.encodeValue(PinnedPostListSerializer, KEY_PINNED_POSTS, posts)
     }
 
+    /** Whether the pinned posts changed on this device and aren't in Supabase yet. */
+    fun arePinnedPostsPending() = settings.getBoolean(KEY_PINNED_POSTS_PENDING, false)
+
+    fun setPinnedPostsPending(pending: Boolean) {
+        settings.putBoolean(KEY_PINNED_POSTS_PENDING, pending)
+    }
+
     fun toggleBorders(borders: Boolean) {
         settings.putBoolean(KEY_SHOWBORDERS, borders)
     }
@@ -101,6 +108,7 @@ class AppPrefs(private val settings: Settings, private val clock: Clock = Clock.
         // The Gridline ID stays: the next login links it to the account if the account has none yet
         settings.removeValue(InstaItemListSerializer, KEY_FEED)
         settings.removeValue(PinnedPostListSerializer, KEY_PINNED_POSTS)
+        settings.remove(KEY_PINNED_POSTS_PENDING)
         settings.removeValue(GridImageListSerializer, KEY_GRID)
         settings.removeValue(InstaAccountDto.serializer(), KEY_ACCOUNT)
     }
@@ -114,6 +122,7 @@ class AppPrefs(private val settings: Settings, private val clock: Clock = Clock.
         const val KEY_FEED = "key-feed"
         const val KEY_SHOWBORDERS = "key-showBorders"
         const val KEY_PINNED_POSTS = "key-pinnedPosts"
+        const val KEY_PINNED_POSTS_PENDING = "key-pinnedPostsPending"
         const val KEY_LINKED_SIGN_IN = "key-linkedSignIn"
         const val KEY_ACCOUNT = "key-account"
         const val KEY_GRID = "key-grid"
