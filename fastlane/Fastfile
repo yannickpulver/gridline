@@ -1,9 +1,13 @@
 
 platform :android do
+    def android_version_code
+        ENV["GITHUB_RUN_NUMBER"].to_i + 13 # existing bump
+    end
+
     lane :increment_build do
         increment_version_code(
             gradle_file_path: "androidApp/build.gradle.kts",
-            version_code: ENV["GITHUB_RUN_NUMBER"].to_i + 13 # existing bump
+            version_code: android_version_code
         )
     end
 
@@ -13,7 +17,7 @@ platform :android do
         gradle(task: ":androidApp:bundleRelease")
     end
 
-    desc "Deploy a new version to the Google Play Store"
+    desc "Upload a new version to the internal track"
     lane :deploy do
         build
         # Upload to the Play Store using supply
@@ -27,15 +31,17 @@ platform :android do
         )
     end
 
-    desc "Release a new version to everyone on the Play Store"
+    desc "Release a new version to everyone on the Play Store: internal track first, then the same build to production"
     lane :deploy_prod do
-        build
+        deploy
         supply(
-          track: "production",
-          aab: "androidApp/build/outputs/bundle/release/androidApp-release.aab",
-          release_status: "completed",
-          rollout: "1.0",
+          track: "internal",
+          track_promote_to: "production",
+          version_code: android_version_code,
+          # Without this supply uploads the bundle again instead of promoting it
+          skip_upload_aab: true,
           skip_upload_metadata: true,
+          skip_upload_changelogs: true,
           skip_upload_images: true,
           skip_upload_screenshots: true,
           skip_upload_apk: true

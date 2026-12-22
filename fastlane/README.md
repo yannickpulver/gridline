@@ -37,7 +37,7 @@ Build the Android app
 [bundle exec] fastlane android deploy
 ```
 
-Deploy a new version to the Google Play Store
+Upload a new version to the internal track
 
 ----
 
